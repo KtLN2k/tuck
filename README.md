@@ -5,7 +5,11 @@ Sticky notes, to-do lists and tasks that tuck into the edge of your Mac screen.
 [עברית](README.he.md)
 
 <p>
-  <img src="previews/tuck-light.png" width="720" alt="Tuck on a Mac: tab names along the right edge and the Today note open beside them">
+  <img src="previews/tuck-light.jpg" width="720" alt="Tuck on a Mac: tab names along the right edge and the Today note open beside them">
+</p>
+<p>
+  <img src="previews/tuck-tasks.jpg" width="356" alt="All tasks: open tasks from every note, the ones with a time first">
+  <img src="previews/tuck-dark.jpg" width="356" alt="Tuck in dark mode with the Groceries list open">
 </p>
 
 Each note is a thin colored line on the edge of the screen. Move the pointer to the edge and the lines turn into tabs with names. Rest on a tab and its note slides out over whatever you're doing; move away and it tucks back in.
@@ -57,6 +61,7 @@ Building needs the Xcode Command Line Tools (`xcode-select --install`).
 ```bash
 ./build.sh                                   # builds bin/Tuck.app (Apple silicon + Intel)
 bin/Tuck.app/Contents/MacOS/tuck selftest    # checks tasks, times, saving and layout
+bin/Tuck.app/Contents/MacOS/tuck uitest      # runs the app and types into a note
 bin/Tuck.app/Contents/MacOS/tuck render --out shots   # draws the screenshots
 bash install.sh                              # installs the app you just built
 ```
@@ -70,9 +75,11 @@ bash install.sh                              # installs the app you just built
 | `Sources/Controller.swift` | Hover, open, tuck away |
 | `Sources/App.swift` | Menu bar item, shortcuts, open at login |
 | `Sources/Render.swift` | Screenshots, app icon, self-test |
+| `Sources/UITest.swift` | Runs the app and types into a note, the way a person would |
 | `build.sh`, `install.sh`, `uninstall.sh`, `get.sh` | Build, install, remove, one-line install |
 | `.github/workflows/build.yml` | Builds on a Mac on every push, runs the self-test, draws screenshots |
 | `.github/workflows/release.yml` | Pushing a tag like `v0.1.0` attaches `Tuck.zip` to a release |
+| `.github/workflows/pages.yml`, `site-index.html` | The website, published by hand from the Actions tab |
 
 Tuck is plain Swift with AppKit and no dependencies. It runs as a menu bar app with no Dock icon.
 
