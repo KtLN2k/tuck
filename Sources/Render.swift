@@ -109,7 +109,7 @@ func render(_ scene: Scene, notes: [Note], to url: URL) -> Bool {
     window.contentView = desk
 
     if let i = scene.open {
-        let frame = g.noteFrame(tab: i, size: Layout.noteSize, open: true)
+        let frame = g.noteFrame(tab: i, size: Layout.noteSize, open: true, besideLabels: scene.expanded)
         desk.panelRect = frame
         if i == 0 {
             let v = TasksView(frame: frame)
@@ -360,6 +360,8 @@ func runSelfTest() -> Int32 {
                     let note = g.noteFrame(tab: i, size: Layout.noteSize, open: true)
                     check(area.contains(note), "note on screen: \(edge) \(count) tab \(i)")
                     check(!note.intersects(g.stripFrame(expanded: false)), "note beside the tabs: \(edge)")
+                    let beside = g.noteFrame(tab: i, size: Layout.noteSize, open: true, besideLabels: true)
+                    check(area.contains(beside) && !beside.intersects(g.stripFrame(expanded: true)), "note beside the tab names: \(edge)")
                 }
             }
         }

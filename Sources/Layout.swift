@@ -71,9 +71,10 @@ struct StripGeometry: Equatable {
 
     /// The note beside tab `i`. Closed, it sits a little closer to the edge, where it
     /// slides in from.
-    func noteFrame(tab i: Int, size: CGSize, open: Bool) -> CGRect {
+    /// With `besideLabels` it sits next to the tab names instead of next to the thin tabs.
+    func noteFrame(tab i: Int, size: CGSize, open: Bool, besideLabels: Bool = false) -> CGRect {
         let c = tabCenter(i)
-        let inset = Self.thickness + 8
+        let inset = (besideLabels ? expandedThickness : Self.thickness) + 8
         let slide: CGFloat = open ? 0 : 26
         var r = CGRect(origin: .zero, size: size)
         func clamp(_ v: CGFloat, _ lo: CGFloat, _ hi: CGFloat) -> CGFloat { min(max(v, lo), max(lo, hi)) }

@@ -37,6 +37,8 @@ final class Controller: NSObject {
     private(set) var open: Target?
     private var lastOpened: Target?
     private var expanded = false
+    /// The open panel sits beside the tab names (it opened, or was moved, while they showed).
+    private var beside = false
     private var hoverIndex: Int?
     private var hoverSince = Date()
     private var lastInside = Date()
@@ -154,7 +156,7 @@ final class Controller: NSObject {
         strip.setFrame(g.stripFrame(expanded: expanded), display: true)
         if store.settings.tabsHidden { strip.orderOut(nil) } else { strip.orderFrontRegardless() }
         if let t = open, let i = tabIndex(of: t) {
-            panel.setFrame(g.noteFrame(tab: i, size: Layout.noteSize, open: true), display: true)
+            panel.setFrame(g.noteFrame(tab: i, size: Layout.noteSize, open: true, besideLabels: beside), display: true)
             noteView.edge = g.edge
             tasksView.edge = g.edge
         }
@@ -188,6 +190,17 @@ final class Controller: NSObject {
         if inStrip != expanded, !holdExpanded, menuDepth == 0 {
             expanded = inStrip
             if !inStrip { hoverIndex = nil; stripView.hovered = nil }
+            if inStrip, open != nil, !beside {
+                // Make room for the names: the open panel steps aside, and stays there.
+                beside = true
+                if let t = open, let i = tabIndex(of: t) {
+                    let to = geometry(count: items.count).noteFrame(tab: i, size: Layout.noteSize, open: true, besideLabels: true)
+                    NSAnimationContext.runAnimationGroup { c in
+                        c.duration = 0.14
+                        self.panel.animator().setFrame(to, display: true)
+                    }
+                }
+            }
             relayout()
         }
         if inStrip {
@@ -233,8 +246,9 @@ final class Controller: NSObject {
     func show(_ t: Target, focus: Bool) {
         guard let i = tabIndex(of: t) else { return }
         let g = geometry(count: items.count)
-        let frame = g.noteFrame(tab: i, size: Layout.noteSize, open: true)
         let wasShowing = open != nil && panel.isVisible
+        if !wasShowing { beside = expanded }
+        let frame = g.noteFrame(tab: i, size: Layout.noteSize, open: true, besideLabels: beside)
         if t != open {
             switch t {
             case .note(let id):
@@ -258,7 +272,7 @@ final class Controller: NSObject {
                 self.panel.animator().alphaValue = 1
             }
         } else {
-            panel.setFrame(g.noteFrame(tab: i, size: Layout.noteSize, open: false), display: false)
+            panel.setFrame(g.noteFrame(tab: i, size: Layout.noteSize, open: false, besideLabels: beside), display: false)
             panel.alphaValue = 0
             panel.orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { c in
@@ -287,7 +301,9 @@ final class Controller: NSObject {
             store.update(id) { $0.body = Checklist.expandTimes($0.body) }
         }
         store.saveNow()
-        let end = tabIndex(of: t).map { geometry(count: items.count).noteFrame(tab: $0, size: Layout.noteSize, open: false) } ?? panel.frame
+        let end = tabIndex(of: t).map {
+            geometry(count: items.count).noteFrame(tab: $0, size: Layout.noteSize, open: false, besideLabels: beside)
+        } ?? panel.frame
         NSAnimationContext.runAnimationGroup({ c in
             c.duration = 0.16
             c.timingFunction = CAMediaTimingFunction(name: .easeIn)

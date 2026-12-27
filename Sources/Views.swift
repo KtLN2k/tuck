@@ -26,7 +26,7 @@ enum Theme {
     static let inkSoft = NSColor.dynamic(light: 0x8C887F, dark: 0x9A968E)
     static let due = NSColor.dynamic(light: 0xD1462F, dark: 0xF2674C)
     static let bodyFont = NSFont.systemFont(ofSize: 14)
-    static let boxFont = NSFont.systemFont(ofSize: 16)
+    static let boxFont = NSFont.systemFont(ofSize: 17)
     static let titleFont = NSFont.systemFont(ofSize: 15, weight: .semibold)
     static let tabFont = NSFont.systemFont(ofSize: 12.5, weight: .medium)
     static let smallFont = NSFont.systemFont(ofSize: 11.5)
@@ -861,6 +861,7 @@ final class TaskRow: NSView {
         dot.image = Icons.dot(accent, size: 7)
         dot.toolTip = note.displayTitle
         label.toolTip = "Open \(note.displayTitle)"
+        needsLayout = true
     }
 
     override func layout() {
@@ -868,7 +869,7 @@ final class TaskRow: NSView {
         let w = bounds.width
         box.frame = CGRect(x: 2, y: 7, width: 20, height: 20)
         dot.frame = CGRect(x: w - 13, y: 13, width: 7, height: 7)
-        let detailWidth = min(110, ceil(detail.intrinsicContentSize.width))
+        let detailWidth = min(120, ceil((detail.stringValue as NSString).size(withAttributes: [.font: Theme.smallFont]).width) + 4)
         detail.frame = CGRect(x: w - 20 - detailWidth, y: 9, width: detailWidth, height: 16)
         label.frame = CGRect(x: 28, y: 7, width: detail.frame.minX - 36, height: 19)
     }
