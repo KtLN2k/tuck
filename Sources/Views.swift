@@ -216,7 +216,7 @@ final class ChipView: NSView {
             (item.glowing ? Theme.due : Theme.note(item.color)).setFill()
             NSBezierPath(ovalIn: dot).fill()
         }
-        var x = dot.maxX + 6
+        let x = dot.maxX + 6
         let para = NSMutableParagraphStyle()
         para.lineBreakMode = .byTruncatingTail
         var right = bounds.maxX - 12
@@ -230,14 +230,39 @@ final class ChipView: NSView {
         (label as NSString).draw(in: CGRect(x: x, y: (bounds.midY - h / 2).rounded(), width: right - x, height: h),
                                  withAttributes: [.font: Self.font, .foregroundColor: selected ? Theme.ink : Theme.ink.withAlphaComponent(0.78),
                                                   .paragraphStyle: para])
-        x = 0
     }
 }
 
 /// The row of chips: All tasks, each note, and +. Scrolls sideways when it's full.
+/// Scrolls sideways, also with a plain mouse wheel.
+final class SidewaysScrollView: NSScrollView {
+    override func scrollWheel(with event: NSEvent) {
+        guard abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX), let doc = documentView else {
+            return super.scrollWheel(with: event)
+        }
+        let maxX = max(0, doc.frame.width - contentView.bounds.width)
+        var origin = contentView.bounds.origin
+        origin.x = min(max(0, origin.x - event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 8)), maxX)
+        contentView.scroll(to: origin)
+        reflectScrolledClipView(contentView)
+    }
+}
+
+/// A soft fade at the end of the chip row, so a full row shows there's more.
+final class FadeView: NSView {
+    var towardRight = true
+    override func draw(_ dirtyRect: NSRect) {
+        let bg = NSColor(hex: 0x19191C)
+        NSGradient(starting: bg.withAlphaComponent(0), ending: bg)?.draw(in: bounds, angle: towardRight ? 0 : 180)
+    }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
 final class ChipBar: NSView {
-    private let scroll = NSScrollView(frame: .zero)
+    private let scroll = SidewaysScrollView(frame: .zero)
     private let content = FlippedView(frame: .zero)
+    private let fadeLeft = FadeView(frame: .zero)
+    private let fadeRight = FadeView(frame: .zero)
     var onSelect: ((TabKind) -> Void)?
     var onRightClick: ((TabKind, NSEvent) -> Void)?
 
@@ -252,6 +277,24 @@ final class ChipBar: NSView {
         scroll.autoresizingMask = [.width, .height]
         scroll.frame = bounds
         addSubview(scroll)
+        fadeLeft.towardRight = false
+        for f in [fadeLeft, fadeRight] { addSubview(f) }
+        NotificationCenter.default.addObserver(self, selector: #selector(updateFades),
+                                               name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        scroll.contentView.postsBoundsChangedNotifications = true
+    }
+
+    @objc private func updateFades() {
+        let x = scroll.contentView.bounds.minX
+        fadeLeft.isHidden = x < 2
+        fadeRight.isHidden = x + scroll.contentView.bounds.width > content.frame.width - 2
+    }
+
+    override func layout() {
+        super.layout()
+        fadeLeft.frame = CGRect(x: 0, y: 0, width: 22, height: bounds.height)
+        fadeRight.frame = CGRect(x: bounds.width - 22, y: 0, width: 22, height: bounds.height)
+        updateFades()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -271,6 +314,8 @@ final class ChipBar: NSView {
         }
         content.frame = CGRect(x: 0, y: 0, width: max(x - 6, bounds.width), height: bounds.height)
         if let f = selectedFrame { content.scrollToVisible(f.insetBy(dx: -24, dy: 0)) }
+        needsLayout = true
+        updateFades()
     }
 }
 

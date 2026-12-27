@@ -287,6 +287,9 @@ final class Controller: NSObject {
                 panel.orderFrontRegardless()
             }
         }
+        if !focus, !wasOpen {
+            panel.makeFirstResponder(nil)   // don't leave the title selected
+        }
         if focus {
             panel.makeKeyAndOrderFront(nil)
             switch t {
