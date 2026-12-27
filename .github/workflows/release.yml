@@ -1,0 +1,28 @@
+# Push a tag like v0.1.0 to build Tuck.app and attach Tuck.zip to a GitHub release.
+# get.sh downloads that zip.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh
+      - run: bin/Tuck.app/Contents/MacOS/tuck selftest
+      - name: Package
+        run: |
+          mkdir -p dist/Tuck/bin
+          cp -R bin/Tuck.app dist/Tuck/bin/
+          cp install.sh uninstall.sh README.md LICENSE dist/Tuck/
+          cd dist && ditto -c -k --keepParent Tuck Tuck.zip
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/Tuck.zip --title "Tuck $GITHUB_REF_NAME" --generate-notes

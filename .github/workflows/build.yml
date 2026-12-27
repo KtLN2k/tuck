@@ -1,0 +1,43 @@
+# Builds Tuck on a Mac on every push, runs the self-test, and draws screenshots.
+# Download them from the run's page, under Artifacts.
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: swiftc --version
+      - run: ./build.sh
+      - name: Self-test
+        run: bin/Tuck.app/Contents/MacOS/tuck selftest
+      - name: Screenshots
+        run: bin/Tuck.app/Contents/MacOS/tuck render --out shots
+      - name: Screenshot of the running app
+        continue-on-error: true
+        run: |
+          export TUCK_HOME="$RUNNER_TEMP/tuck-demo" TUCK_DEMO=1
+          bin/Tuck.app/Contents/MacOS/tuck > shots/live.log 2>&1 &
+          pid=$!
+          sleep 6
+          screencapture -x shots/live.png
+          kill $pid || true
+      - name: Package
+        run: |
+          mkdir -p dist/Tuck/bin
+          cp -R bin/Tuck.app dist/Tuck/bin/
+          cp install.sh uninstall.sh README.md LICENSE dist/Tuck/
+          cd dist && ditto -c -k --keepParent Tuck Tuck.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tuck-build
+          retention-days: 14
+          path: |
+            shots
+            dist/Tuck.zip
