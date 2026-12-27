@@ -17,6 +17,8 @@ jobs:
       - run: ./build.sh
       - name: Self-test
         run: bin/Tuck.app/Contents/MacOS/tuck selftest
+      - name: Try it like a person would
+        run: bin/Tuck.app/Contents/MacOS/tuck uitest
       - name: Screenshots
         run: bin/Tuck.app/Contents/MacOS/tuck render --out shots
       - name: Screenshot of the running app

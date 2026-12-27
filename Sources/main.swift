@@ -2,6 +2,7 @@
 //
 //   tuck              runs the app (normally started from Tuck.app)
 //   tuck selftest     checks the parts that don't need a screen
+//   tuck uitest       runs the app and types into a note
 //   tuck render --out shots
 //   tuck icon --out Tuck.iconset
 //   tuck login on|off
@@ -12,6 +13,8 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 switch arguments.first {
 case "selftest":
     exit(runSelfTest())
+case "uitest":
+    runUITest()
 case "render":
     exit(runRender(Array(arguments.dropFirst())))
 case "icon":
