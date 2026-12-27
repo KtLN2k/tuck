@@ -411,9 +411,9 @@ final class ChecklistTextView: NSTextView {
                 storage.addAttributes([.foregroundColor: Theme.inkSoft,
                                        .strikethroughStyle: NSUnderlineStyle.single.rawValue],
                                       range: NSRange(location: r.location + 1, length: r.length - 1))
-            } else if case let (_, due?) = Checklist.splitDue(Checklist.text(of: line)),
-                      let at = line.range(of: "@", options: .backwards) {
-                let start = (line as NSString).length - (String(line[at...]) as NSString).length
+            } else if case let (_, due?) = Checklist.splitDue(Checklist.text(of: line)) {
+                let start = (line as NSString).range(of: "@", options: .backwards).location
+                guard start != NSNotFound, start < r.length else { return }
                 storage.addAttributes([.foregroundColor: due <= Date() ? Theme.due : Theme.inkSoft],
                                       range: NSRange(location: r.location + start, length: r.length - start))
             }
