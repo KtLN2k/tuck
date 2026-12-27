@@ -8,6 +8,7 @@ Sticky notes, to-do lists and tasks that tuck into the edge of your Mac screen.
   <img src="previews/tuck-note.jpg" width="720" alt="Tuck on a Mac: a black handle on the right edge and the dark panel open on the Today note">
 </p>
 <p>
+  <img src="previews/tuck-opening.gif" width="300" alt="The handle grows into the panel and tucks back in">
   <img src="previews/tuck-handle.jpg" width="240" alt="The handle: a small black capsule with a colored dot for each note">
   <img src="previews/tuck-tasks.jpg" width="472" alt="All tasks, the ones with a time first">
 </p>
