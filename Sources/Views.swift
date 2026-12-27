@@ -788,7 +788,6 @@ final class TasksView: PaperView {
             row.configure(ref, note: note, now: now)
             row.onToggle = { [weak self] in self?.onToggle?(ref) }
             row.onOpen = { [weak self] in self?.onOpenNote?(ref.noteID) }
-            row.autoresizingMask = [.width]
             list.addSubview(row)
             y += 34
         }

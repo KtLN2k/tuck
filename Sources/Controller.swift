@@ -153,6 +153,7 @@ final class Controller: NSObject {
         stripView.items = list
         stripView.expanded = expanded
         stripView.active = open?.tab
+        if expanded, open != nil { beside = true }
         strip.setFrame(g.stripFrame(expanded: expanded), display: true)
         if store.settings.tabsHidden { strip.orderOut(nil) } else { strip.orderFrontRegardless() }
         if let t = open, let i = tabIndex(of: t) {
