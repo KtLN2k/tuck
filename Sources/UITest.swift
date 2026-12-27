@@ -98,7 +98,7 @@ final class UITest: NSObject, NSApplicationDelegate {
         },
         {
             self.check(self.controller.panel.contentView === self.controller.tasksView, "All tasks opens")
-            self.check(self.controller.panel.frame.minX >= area().minX, "All tasks is on screen")
+            self.check(self.controller.panel.frame.minX >= self.area().minX, "All tasks is on screen")
             self.controller.close()
             self.store.saveNow()
             let again = Store(dir: self.dir)
