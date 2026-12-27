@@ -28,6 +28,16 @@ jobs:
           sleep 6
           screencapture -x shots/live.png
           kill $pid || true
+      - name: Print screenshots into the log
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p small
+          for f in shots/*.png; do
+            n=$(basename "$f" .png)
+            sips -Z 1440 -s format jpeg -s formatOptions 72 "$f" --out "small/$n.jpg" >/dev/null
+            echo "=====BEGIN $n"; base64 -i "small/$n.jpg" | fold -w 4000; echo "=====END $n"
+          done
+          cat shots/live.log 2>/dev/null || true
       - name: Package
         run: |
           mkdir -p dist/Tuck/bin
