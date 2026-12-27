@@ -1,4 +1,5 @@
 # Tuck
+### https://ktln2k.github.io/tuck
 
 Sticky notes, to-do lists and tasks that tuck into the edge of your Mac screen.
 
@@ -80,8 +81,8 @@ bash install.sh                              # installs the app you just built
 | `Sources/UITest.swift` | Runs the app and types into a note, the way a person would |
 | `build.sh`, `install.sh`, `uninstall.sh`, `get.sh` | Build, install, remove, one-line install |
 | `.github/workflows/build.yml` | Builds on a Mac on every push, runs the self-test, draws screenshots |
-| `.github/workflows/release.yml` | Pushing a tag like `v0.1.0` attaches `Tuck.zip` to a release |
-| `.github/workflows/pages.yml`, `site-index.html` | The website, published by hand from the Actions tab |
+| `.github/workflows/release.yml` | A tag like `v0.1.0` (or a run from the Actions tab) attaches `Tuck.zip` to a release, then checks the one-line install on a Mac |
+| `.github/workflows/pages.yml`, `site-index.html` | The website at ktln2k.github.io/tuck, with screenshots drawn by the app |
 
 Tuck is plain Swift with AppKit and no dependencies. It runs as a menu bar app with no Dock icon.
 

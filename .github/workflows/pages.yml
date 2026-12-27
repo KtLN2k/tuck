@@ -1,8 +1,10 @@
 # Publishes the Tuck website on GitHub Pages, with screenshots drawn by the app.
-# Run it by hand from the Actions tab. One-time setup: Settings > Pages > Source: GitHub Actions.
+# Runs on every push to main, and by hand from the Actions tab.
 name: Website
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

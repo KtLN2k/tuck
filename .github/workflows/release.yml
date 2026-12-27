@@ -1,10 +1,16 @@
-# Push a tag like v0.1.0 to build Tuck.app and attach Tuck.zip to a GitHub release.
-# get.sh downloads that zip.
+# Builds Tuck.app and attaches Tuck.zip to a GitHub release; get.sh downloads that zip.
+# Push a tag like v0.1.0, or run it from the Actions tab with a version.
+# Afterwards a second Mac installs Tuck with the one-line installer, to check it works.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, like 0.1.0"
+        required: true
 
 permissions:
   contents: write
@@ -12,8 +18,14 @@ permissions:
 jobs:
   release:
     runs-on: macos-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+      - id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "tag=v${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"; fi
       - run: ./build.sh
       - run: bin/Tuck.app/Contents/MacOS/tuck selftest
       - name: Package
@@ -25,4 +37,20 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/Tuck.zip --title "Tuck $GITHUB_REF_NAME" --generate-notes
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: gh release create "$TAG" dist/Tuck.zip --target "$GITHUB_SHA" --title "Tuck $TAG" --generate-notes
+
+  install-check:
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - name: Install with the one-line installer
+        run: curl -fsSL https://raw.githubusercontent.com/KtLN2k/tuck/main/get.sh | bash -s -- --no-login
+      - name: Check it
+        run: |
+          test -x "$HOME/Applications/Tuck.app/Contents/MacOS/tuck"
+          "$HOME/Applications/Tuck.app/Contents/MacOS/tuck" --version
+          "$HOME/Applications/Tuck.app/Contents/MacOS/tuck" selftest
+          sleep 3
+          pgrep -x tuck && echo "Tuck is running"
+          test -x "$HOME/Library/Application Support/Tuck/uninstall.sh"
