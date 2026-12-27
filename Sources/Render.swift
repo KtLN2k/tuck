@@ -64,8 +64,8 @@ final class DeskView: NSView {
             s.shadowOffset = NSSize(width: 0, height: -10)
             s.shadowColor = NSColor.black.withAlphaComponent(dark ? 0.55 : 0.22)
             s.set()
-            NSColor(hex: dark ? 0x252422 : 0xFCFAF5).setFill()
-            NSBezierPath(roundedRect: r, xRadius: 14, yRadius: 14).fill()
+            NSColor(hex: 0x111113).setFill()
+            NSBezierPath(roundedRect: r, xRadius: 22, yRadius: 22).fill()
             NSGraphicsContext.restoreGraphicsState()
         }
     }
@@ -75,9 +75,9 @@ struct Scene {
     var name: String
     var edge: Edge
     var dark: Bool
-    var expanded: Bool
-    var hovered: Int?
-    var open: Int?        // tab index; 0 is All tasks
+    var peek: Bool
+    var open: Int?        // chip index; 0 is All tasks
+    var zoom: CGRect? = nil   // crop the picture to this part of the screen
 }
 
 func writePNG(_ rep: NSBitmapImageRep, to url: URL) -> Bool {
@@ -94,50 +94,54 @@ func render(_ scene: Scene, notes: [Note], to url: URL) -> Bool {
                          badge: "\(tasks.filter { !$0.task.done }.count)",
                          glowing: tasks.contains { !$0.task.done && ($0.task.due.map { $0 <= now } ?? false) })]
     for n in notes {
-        let c = Checklist.counts(n.body)
-        items.append(TabItem(kind: .note(n.id), title: n.displayTitle, color: n.color,
-                             badge: c.total > 0 ? "\(c.done)/\(c.total)" : nil, glowing: Checklist.isDue(n.body, now: now)))
+        items.append(TabItem(kind: .note(n.id), title: n.displayTitle, color: n.color, glowing: Checklist.isDue(n.body, now: now)))
     }
     items.append(TabItem(kind: .add, title: "New note", color: Theme.tasksColor))
-    let g = StripGeometry(edge: scene.edge, count: items.count, area: area)
+    let g = DockGeometry(edge: scene.edge, area: area)
 
     let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
-    let appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)!
-    window.appearance = appearance
+    let dark = NSAppearance(named: .darkAqua)!
+    window.appearance = dark
     let desk = DeskView(frame: CGRect(origin: .zero, size: size))
     desk.dark = scene.dark
     window.contentView = desk
 
+    let handle = HandleView(frame: g.handleFrame(peek: scene.peek || scene.open != nil))
+    handle.edge = scene.edge
+    handle.dots = notes.map { ($0.color, Checklist.isDue($0.body, now: now)) }
+    desk.addSubview(handle)
+
     if let i = scene.open {
-        let frame = g.noteFrame(tab: i, size: Layout.noteSize, open: true, besideLabels: scene.expanded)
+        let frame = g.panelFrame()
         desk.panelRect = frame
+        let shell = ShellView(frame: frame)
+        desk.addSubview(shell)
+        let pageSize = CGSize(width: frame.width, height: frame.height - DockGeometry.pageTop)
         if i == 0 {
-            let v = TasksView(frame: frame)
-            desk.addSubview(v)
+            let v = TasksView(frame: CGRect(origin: .zero, size: pageSize))
+            shell.page = v
             v.load(tasks, notes: notes, edge: scene.edge, now: now)
         } else {
-            let v = NoteView(frame: frame)
-            desk.addSubview(v)
+            let v = NoteView(frame: CGRect(origin: .zero, size: pageSize))
+            shell.page = v
             v.load(notes[i - 1], edge: scene.edge)
         }
+        shell.chips.load(items, selected: items[i].kind)
     }
-    let strip = TabStripView(frame: g.stripFrame(expanded: scene.expanded))
-    strip.geometry = g
-    strip.items = items
-    strip.expanded = scene.expanded
-    strip.hovered = scene.hovered
-    if let i = scene.open { strip.active = items[i].kind }
-    desk.addSubview(strip)
 
     var ok = false
-    appearance.performAsCurrentDrawingAppearance {
+    dark.performAsCurrentDrawingAppearance {
         desk.layoutSubtreeIfNeeded()
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
                                          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                          colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
         rep.size = size
         desk.cacheDisplay(in: desk.bounds, to: rep)
-        ok = writePNG(rep, to: url)
+        guard let zoom = scene.zoom else { ok = writePNG(rep, to: url); return }
+        // Crop (zoom is in screen points, y up; the image is y down, at 2x).
+        let px = CGRect(x: zoom.minX * 2, y: (size.height - zoom.maxY) * 2, width: zoom.width * 2, height: zoom.height * 2)
+        guard let cg = rep.cgImage?.cropping(to: px) else { return }
+        ok = writePNG(NSBitmapImageRep(cgImage: cg), to: url)
     }
     return ok
 }
@@ -149,12 +153,15 @@ func runRender(_ args: [String]) -> Int32 {
     let dir = URL(fileURLWithPath: out, isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let notes = Samples.notes()
+    let area = CGRect(x: 0, y: 0, width: 1440, height: 875)
+    let handle = DockGeometry(edge: .right, area: area).handleFrame(peek: true)
     let scenes = [
-        Scene(name: "tuck-light", edge: .right, dark: false, expanded: true, hovered: 1, open: 1),
-        Scene(name: "tuck-dark", edge: .right, dark: true, expanded: true, hovered: 3, open: 3),
-        Scene(name: "tuck-tasks", edge: .right, dark: false, expanded: false, hovered: nil, open: 0),
-        Scene(name: "tuck-left", edge: .left, dark: false, expanded: false, hovered: nil, open: 4),
-        Scene(name: "tuck-bottom", edge: .bottom, dark: true, expanded: true, hovered: 2, open: nil),
+        Scene(name: "tuck-note", edge: .right, dark: false, peek: true, open: 1),
+        Scene(name: "tuck-tasks", edge: .right, dark: true, peek: true, open: 0),
+        Scene(name: "tuck-closed", edge: .right, dark: false, peek: false, open: nil),
+        Scene(name: "tuck-handle", edge: .right, dark: false, peek: true, open: nil,
+              zoom: CGRect(x: area.maxX - 240, y: handle.midY - 90, width: 240, height: 180)),
+        Scene(name: "tuck-left", edge: .left, dark: true, peek: true, open: 3),
     ]
     var failed = false
     for s in scenes {
@@ -344,26 +351,22 @@ func runSelfTest() -> Int32 {
     check(e.notes.isEmpty && kept, "an unreadable file is kept, not overwritten")
 
     // Layout
-    for area in [CGRect(x: 0, y: 0, width: 1512, height: 944), CGRect(x: 1512, y: 80, width: 1920, height: 1055)] {
+    for area in [CGRect(x: 0, y: 0, width: 1512, height: 944), CGRect(x: 1512, y: 80, width: 1920, height: 1055),
+                 CGRect(x: 0, y: 0, width: 1024, height: 640)] {
         for edge in Edge.allCases {
-            for count in [1, 7, 80] {
-                let g = StripGeometry(edge: edge, count: count, area: area)
-                for expanded in [false, true] {
-                    let f = g.stripFrame(expanded: expanded)
-                    check(area.insetBy(dx: -0.5, dy: -0.5).contains(f), "strip on screen: \(edge) \(count) \(expanded)")
-                    let last = g.tabRect(count - 1, expanded: expanded)
-                    check(CGRect(origin: .zero, size: f.size).insetBy(dx: -0.5, dy: -0.5).contains(last), "tabs inside strip: \(edge) \(count)")
-                }
-                for i in [0, count / 2, count - 1] {
-                    let r = g.tabRect(i, expanded: true)
-                    check(g.tabIndex(atLocal: CGPoint(x: r.midX, y: r.midY)) == i, "find tab \(i): \(edge) \(count)")
-                    let note = g.noteFrame(tab: i, size: Layout.noteSize, open: true)
-                    check(area.contains(note), "note on screen: \(edge) \(count) tab \(i)")
-                    check(!note.intersects(g.stripFrame(expanded: false)), "note beside the tabs: \(edge)")
-                    let beside = g.noteFrame(tab: i, size: Layout.noteSize, open: true, besideLabels: true)
-                    check(area.contains(beside) && !beside.intersects(g.stripFrame(expanded: true)), "note beside the tab names: \(edge)")
-                }
+            let g = DockGeometry(edge: edge, area: area)
+            for peek in [false, true] {
+                check(area.insetBy(dx: -0.5, dy: -0.5).contains(g.handleFrame(peek: peek)), "handle on screen: \(edge) \(peek)")
             }
+            let rest = g.handleFrame(peek: false), out = g.handleFrame(peek: true)
+            check(out.contains(CGPoint(x: rest.midX, y: rest.midY)), "the handle peeks out from where it rests: \(edge)")
+            check(g.hitFrame().contains(CGPoint(x: out.midX, y: out.midY)), "the pointer finds the handle: \(edge)")
+            let panel = g.panelFrame()
+            check(area.contains(panel), "panel on screen: \(edge) \(area.size)")
+            check(!panel.intersects(out), "panel beside the handle: \(edge)")
+            let near = edge.isVertical ? abs((edge == .right ? area.maxX - panel.maxX : panel.minX - area.minX))
+                                       : abs((edge == .top ? area.maxY - panel.maxY : panel.minY - area.minY))
+            check(near < 40, "panel close to its edge: \(edge)")
         }
     }
 

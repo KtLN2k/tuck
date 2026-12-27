@@ -29,7 +29,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Samples.welcome(store)
         }
         store.saveNow()
-        applyAppearance()
 
         controller = Controller(store: store)
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -56,14 +55,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) { store?.saveNow() }
 
-    private func applyAppearance() {
-        switch store.settings.appearance {
-        case .system: NSApp.appearance = nil
-        case .light: NSApp.appearance = NSAppearance(named: .aqua)
-        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
-        }
-    }
-
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         guard let c = controller else { return }
@@ -87,17 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
-        menu.addItem(submenu("Tabs on the Edge", Edge.allCases.map { e in
+        menu.addItem(submenu("Screen Edge", Edge.allCases.map { e in
             ActionItem(e.title, on: s.edge == e) { c.setEdge(e) }
         }))
-        menu.addItem(submenu("Appearance", AppearanceChoice.allCases.map { a in
-            ActionItem(a.title, on: s.appearance == a) { [weak self] in
-                self?.store.updateSettings { $0.appearance = a }
-                self?.applyAppearance()
-                c.appearanceChanged()
-            }
-        }))
-        menu.addItem(ActionItem(s.tabsHidden ? "Show Tabs" : "Hide Tabs", key: "h", mods: [.control, .option]) { c.toggleTabs() })
+        menu.addItem(ActionItem(s.tabsHidden ? "Show Handle" : "Hide Handle", key: "h", mods: [.control, .option]) { c.toggleTabs() })
         menu.addItem(ActionItem("Hide from Screen Sharing", on: s.hideFromScreenSharing) { c.setSharing(!s.hideFromScreenSharing) })
         menu.addItem(ActionItem("Open at Login", on: LoginItem.isOn) { LoginItem.set(!LoginItem.isOn) })
         menu.addItem(.separator())
@@ -165,9 +149,9 @@ enum LoginItem {
 enum Samples {
     static func welcome(_ store: Store) {
         store.add(title: "Welcome to Tuck", body: """
-            Your notes live along the edge of the screen. Move the pointer to the right edge to see them, and rest on a tab to open it.
+            Your notes live in the small black handle on the edge of the screen. Rest the pointer on it and this panel opens; move away and it tucks back in.
 
-            \(Checklist.open) Rest on a tab to peek at a note
+            \(Checklist.open) Pick a note from the row at the top
             \(Checklist.open) Type [] and a space to start a task
             \(Checklist.open) Add a time like @18:00 to get a reminder glow
             \(Checklist.open) Pick another edge from the menu bar icon

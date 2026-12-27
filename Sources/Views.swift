@@ -91,28 +91,7 @@ func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
     return parent
 }
 
-/// Rect `r` stretched toward the screen edge, so a rounded shape clipped to `r`
-/// is rounded only on the side facing into the screen. `r` is in a flipped view.
-func stretchedTowardEdge(_ r: CGRect, _ edge: Edge, by d: CGFloat) -> CGRect {
-    switch edge {
-    case .right: return CGRect(x: r.minX, y: r.minY, width: r.width + d, height: r.height)
-    case .left: return CGRect(x: r.minX - d, y: r.minY, width: r.width + d, height: r.height)
-    case .top: return CGRect(x: r.minX, y: r.minY - d, width: r.width, height: r.height + d)
-    case .bottom: return CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height + d)
-    }
-}
-
-/// A thin band of `r` along the side that faces the screen edge (flipped view).
-func band(_ r: CGRect, _ edge: Edge, _ t: CGFloat) -> CGRect {
-    switch edge {
-    case .right: return CGRect(x: r.maxX - t, y: r.minY, width: t, height: r.height)
-    case .left: return CGRect(x: r.minX, y: r.minY, width: t, height: r.height)
-    case .top: return CGRect(x: r.minX, y: r.minY, width: r.width, height: t)
-    case .bottom: return CGRect(x: r.minX, y: r.maxY - t, width: r.width, height: t)
-    }
-}
-
-// MARK: - Tabs
+// MARK: - The handle and the panel around the pages
 
 enum TabKind: Equatable {
     case tasks
@@ -126,172 +105,232 @@ struct TabItem: Equatable {
     var color: Int
     var badge: String? = nil
     var glowing = false
-
-    var noteID: UUID? {
-        if case .note(let id) = kind { return id }
-        return nil
-    }
 }
 
-final class TabStripView: NSView {
-    var geometry = StripGeometry(edge: .right, count: 0, area: .zero) { didSet { needsDisplay = true } }
-    var items: [TabItem] = [] { didSet { if items != oldValue { needsDisplay = true } } }
-    var expanded = false { didSet { needsDisplay = true } }
-    var hovered: Int? { didSet { if hovered != oldValue { needsDisplay = true } } }
-    var active: TabKind? { didSet { if active != oldValue { needsDisplay = true } } }
-    /// 0...1, for tabs whose task time has come.
-    var pulse: CGFloat = 1 { didSet { if items.contains(where: { $0.glowing }) { needsDisplay = true } } }
-    var onClick: ((Int) -> Void)?
-    var onRightClick: ((Int, NSEvent) -> Void)?
+/// The small black handle on the screen edge. Each dot is a note; a note whose
+/// task time has come pulses red.
+final class HandleView: NSView {
+    var edge: Edge = .right { didSet { needsDisplay = true } }
+    var dots: [(color: Int, due: Bool)] = [] { didSet { needsDisplay = true } }
+    var pulse: CGFloat = 1 { didSet { if dots.contains(where: { $0.due }) { needsDisplay = true } } }
+    var onClick: (() -> Void)?
+    var onRightClick: ((NSEvent) -> Void)?
 
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func mouseDown(with event: NSEvent) {
-        if let i = geometry.tabIndex(atLocal: convert(event.locationInWindow, from: nil)) { onClick?(i) }
-    }
-
-    override func rightMouseDown(with event: NSEvent) {
-        if let i = geometry.tabIndex(atLocal: convert(event.locationInWindow, from: nil)) { onRightClick?(i, event) }
-    }
+    override func mouseDown(with event: NSEvent) { onClick?() }
+    override func rightMouseDown(with event: NSEvent) { onRightClick?(event) }
 
     override func draw(_ dirtyRect: NSRect) {
-        for (i, item) in items.enumerated() {
-            let r = geometry.tabRect(i, expanded: expanded)
-            let isActive = item.kind == active
-            if expanded {
-                drawLabel(item, in: r, hot: hovered == i || isActive)
-            } else {
-                drawLine(item, in: r, active: isActive)
-            }
+        let b = bounds
+        let t = edge.isVertical ? b.width : b.height
+        // A capsule twice as thick as what shows, half of it past the screen edge.
+        var capsule = b
+        switch edge {
+        case .right: capsule.size.width *= 2
+        case .left: capsule.origin.x -= b.width; capsule.size.width *= 2
+        case .top: capsule.origin.y -= b.height; capsule.size.height *= 2
+        case .bottom: capsule.size.height *= 2
         }
-    }
-
-    private func drawLine(_ item: TabItem, in r: CGRect, active: Bool) {
-        var color: NSColor
-        switch item.kind {
-        case .add:
-            // Only worth showing when there's nothing else to find.
-            guard items.count <= 2 else { return }
-            color = Theme.inkSoft.withAlphaComponent(0.45)
-        case .tasks:
-            color = Theme.inkSoft.withAlphaComponent(active ? 1 : 0.7)
-        case .note:
-            color = Theme.note(item.color).withAlphaComponent(active ? 1 : 0.88)
-        }
-        if item.glowing { color = Theme.due.withAlphaComponent(0.45 + 0.55 * pulse) }
-        NSGraphicsContext.saveGraphicsState()
-        NSBezierPath(rect: r).addClip()
-        color.setFill()
-        NSBezierPath(roundedRect: stretchedTowardEdge(r, geometry.edge, by: 4), xRadius: 3, yRadius: 3).fill()
-        NSGraphicsContext.restoreGraphicsState()
-    }
-
-    private func drawLabel(_ item: TabItem, in r: CGRect, hot: Bool) {
-        let e = geometry.edge
-        var pill = e.isVertical ? r.insetBy(dx: 0, dy: 2) : r.insetBy(dx: 2, dy: 0)
-        if !hot {  // the hovered tab reaches a little further out
-            switch e {
-            case .right: pill.origin.x += 12; pill.size.width -= 12
-            case .left: pill.size.width -= 12
-            case .top: pill.size.height -= 5
-            case .bottom: pill.origin.y += 5; pill.size.height -= 5
-            }
-        }
-        let accent: NSColor = {
-            switch item.kind {
-            case .note: return Theme.note(item.color)
-            case .tasks: return Theme.ink
-            case .add: return Theme.inkSoft
-            }
-        }()
-        NSGraphicsContext.saveGraphicsState()
-        NSBezierPath(rect: pill).addClip()
-        let shape = NSBezierPath(roundedRect: stretchedTowardEdge(pill, e, by: 12), xRadius: 9, yRadius: 9)
-        Theme.paper.setFill()
-        shape.fill()
-        if hot, item.kind != .add {
-            accent.withAlphaComponent(0.16).setFill()
-            shape.fill()
-        }
-        Theme.line.setStroke()
+        let shape = NSBezierPath(roundedRect: capsule.insetBy(dx: 0.5, dy: 0.5), xRadius: t, yRadius: t)
+        NSGradient(starting: NSColor(hex: 0x1C1C1F), ending: NSColor(hex: 0x050506))?.draw(in: shape, angle: edge.isVertical ? 0 : 90)
+        NSColor(white: 1, alpha: 0.13).setStroke()
         shape.lineWidth = 1
         shape.stroke()
-        if item.kind != .add {
-            (item.glowing ? Theme.due.withAlphaComponent(0.45 + 0.55 * pulse) : accent).setFill()
-            NSBezierPath(rect: band(pill, e, item.glowing ? 7 : 5)).fill()
-        }
-        NSGraphicsContext.restoreGraphicsState()
 
-        // The name, and on the right a count or a time.
-        var text = pill.insetBy(dx: e.isVertical ? 0 : 10, dy: 0)
-        switch e {
-        case .right: text.origin.x += 12; text.size.width -= 12 + 5 + 10
-        case .left: text.origin.x += 5 + 10; text.size.width -= 5 + 10 + 12
-        case .top: text.origin.y += 5
-        case .bottom: text.size.height -= 5
+        var shown = Array(dots.sorted { $0.due && !$1.due }.prefix(5))
+        if shown.isEmpty { shown = [(Theme.tasksColor, false), (Theme.tasksColor, false), (Theme.tasksColor, false)] }
+        let size: CGFloat = t > 12 ? 5 : 4
+        let step: CGFloat = t > 12 ? 11 : 9.5
+        let across = edge.isVertical ? b.midX : b.midY
+        let start = (edge.isVertical ? b.midY : b.midX) - step * CGFloat(shown.count - 1) / 2
+        for (i, d) in shown.enumerated() {
+            let along = start + step * CGFloat(i)
+            let c = edge.isVertical ? CGPoint(x: across, y: along) : CGPoint(x: along, y: across)
+            let color = d.due ? Theme.due.withAlphaComponent(0.45 + 0.55 * pulse)
+                              : (dots.isEmpty ? NSColor(white: 1, alpha: 0.4) : Theme.note(d.color))
+            color.setFill()
+            NSBezierPath(ovalIn: CGRect(x: c.x - size / 2, y: c.y - size / 2, width: size, height: size)).fill()
         }
-        let font = Theme.tabFont
-        let lineHeight = ceil(font.ascender - font.descender)
-        var line = CGRect(x: text.minX, y: (text.midY - lineHeight / 2).rounded(), width: text.width, height: lineHeight)
-        if let badge = item.badge, !badge.isEmpty {
-            let attrs: [NSAttributedString.Key: Any] = [.font: Theme.smallFont, .foregroundColor: item.glowing ? Theme.due : Theme.inkSoft]
-            let w = ceil((badge as NSString).size(withAttributes: attrs).width)
-            (badge as NSString).draw(at: CGPoint(x: line.maxX - w, y: line.minY + 1), withAttributes: attrs)
-            line.size.width -= w + 8
-        }
-        let para = NSMutableParagraphStyle()
-        para.lineBreakMode = .byTruncatingTail
-        para.alignment = e.isVertical ? .natural : .center
-        let title: String
-        switch item.kind {
-        case .add: title = "+  New note"
-        case .tasks: title = "\u{2713}  " + item.title
-        case .note: title = item.title
-        }
-        (title as NSString).draw(in: line, withAttributes: [.font: font, .paragraphStyle: para,
-                                                            .foregroundColor: item.kind == .add ? Theme.inkSoft : Theme.ink])
     }
 }
 
-// MARK: - Paper: the card behind a note and the task list
+/// One choice in the row along the top of the panel.
+final class ChipView: NSView {
+    let item: TabItem
+    let selected: Bool
+    var onClick: (() -> Void)?
+    var onRightClick: ((NSEvent) -> Void)?
+    private static let font = NSFont.systemFont(ofSize: 12.5, weight: .medium)
 
-class PaperView: NSView {
-    var edge: Edge = .right { didSet { needsLayout = true; needsDisplay = true } }
-    var accent: NSColor = Theme.note(0) { didSet { needsDisplay = true } }
-    /// A task's time has come: the card gets a colored rim.
-    var glowing = false { didSet { if glowing != oldValue { needsDisplay = true } } }
+    init(_ item: TabItem, selected: Bool) {
+        self.item = item
+        self.selected = selected
+        super.init(frame: .zero)
+        frame.size = CGSize(width: preferredWidth, height: 30)
+        toolTip = item.kind == .add ? "New note" : item.title
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
 
     override var isFlipped: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { onClick?() }
+    override func rightMouseDown(with event: NSEvent) { onRightClick?(event) }
 
-    /// The area inside the colored band and the margins.
-    var inner: CGRect {
-        var r = bounds.insetBy(dx: 16, dy: 0)
-        let s: CGFloat = 5
-        switch edge {
-        case .right: r.size.width -= s
-        case .left: r.origin.x += s; r.size.width -= s
-        case .top: r.origin.y += s; r.size.height -= s
-        case .bottom: r.size.height -= s
-        }
-        return r
+    private var label: String { item.kind == .tasks ? "Tasks" : item.title }
+
+    private var preferredWidth: CGFloat {
+        if item.kind == .add { return 30 }
+        let text = min(118, ceil((label as NSString).size(withAttributes: [.font: Self.font]).width))
+        let badge = item.badge.map { ceil(($0 as NSString).size(withAttributes: [.font: Theme.smallFont]).width) + 6 } ?? 0
+        return 11 + 8 + 6 + text + badge + 12
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let shape = NSBezierPath(roundedRect: bounds, xRadius: 14, yRadius: 14)
-        Theme.paper.setFill()
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 15, yRadius: 15)
+        NSColor(white: 1, alpha: selected ? 0.15 : 0.06).setFill()
         shape.fill()
-        NSGraphicsContext.saveGraphicsState()
-        shape.addClip()
-        accent.setFill()
-        NSBezierPath(rect: band(bounds, edge, 5)).fill()
-        NSGraphicsContext.restoreGraphicsState()
-        let rim = NSBezierPath(roundedRect: bounds.insetBy(dx: glowing ? 1 : 0.5, dy: glowing ? 1 : 0.5),
-                               xRadius: 13.5, yRadius: 13.5)
-        rim.lineWidth = glowing ? 2 : 1
-        (glowing ? Theme.due : Theme.line).setStroke()
-        rim.stroke()
+        if selected {
+            NSColor(white: 1, alpha: 0.12).setStroke()
+            shape.stroke()
+        }
+        if item.kind == .add {
+            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 17, weight: .regular), .foregroundColor: Theme.inkSoft]
+            let s = ("+" as NSString).size(withAttributes: attrs)
+            ("+" as NSString).draw(at: CGPoint(x: bounds.midX - s.width / 2, y: bounds.midY - s.height / 2 - 1), withAttributes: attrs)
+            return
+        }
+        let dot = CGRect(x: 11, y: bounds.midY - 4, width: 8, height: 8)
+        if item.kind == .tasks {
+            let check = NSBezierPath()
+            check.move(to: CGPoint(x: dot.minX, y: dot.midY))
+            check.line(to: CGPoint(x: dot.minX + 3, y: dot.maxY))
+            check.line(to: CGPoint(x: dot.maxX + 1, y: dot.minY - 1))
+            check.lineWidth = 1.8
+            check.lineCapStyle = .round
+            check.lineJoinStyle = .round
+            (item.glowing ? Theme.due : Theme.ink).setStroke()
+            check.stroke()
+        } else {
+            (item.glowing ? Theme.due : Theme.note(item.color)).setFill()
+            NSBezierPath(ovalIn: dot).fill()
+        }
+        var x = dot.maxX + 6
+        let para = NSMutableParagraphStyle()
+        para.lineBreakMode = .byTruncatingTail
+        var right = bounds.maxX - 12
+        if let badge = item.badge {
+            let attrs: [NSAttributedString.Key: Any] = [.font: Theme.smallFont, .foregroundColor: item.glowing ? Theme.due : Theme.inkSoft]
+            let w = ceil((badge as NSString).size(withAttributes: attrs).width)
+            (badge as NSString).draw(at: CGPoint(x: right - w, y: bounds.midY - 7.5), withAttributes: attrs)
+            right -= w + 6
+        }
+        let h = ceil(Self.font.ascender - Self.font.descender)
+        (label as NSString).draw(in: CGRect(x: x, y: (bounds.midY - h / 2).rounded(), width: right - x, height: h),
+                                 withAttributes: [.font: Self.font, .foregroundColor: selected ? Theme.ink : Theme.ink.withAlphaComponent(0.78),
+                                                  .paragraphStyle: para])
+        x = 0
     }
+}
+
+/// The row of chips: All tasks, each note, and +. Scrolls sideways when it's full.
+final class ChipBar: NSView {
+    private let scroll = NSScrollView(frame: .zero)
+    private let content = FlippedView(frame: .zero)
+    var onSelect: ((TabKind) -> Void)?
+    var onRightClick: ((TabKind, NSEvent) -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        scroll.drawsBackground = false
+        scroll.hasHorizontalScroller = false
+        scroll.hasVerticalScroller = false
+        scroll.horizontalScrollElasticity = .allowed
+        scroll.verticalScrollElasticity = .none
+        scroll.documentView = content
+        scroll.autoresizingMask = [.width, .height]
+        scroll.frame = bounds
+        addSubview(scroll)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func load(_ items: [TabItem], selected: TabKind?) {
+        content.subviews.forEach { $0.removeFromSuperview() }
+        var x: CGFloat = 0
+        var selectedFrame: CGRect?
+        for item in items {
+            let chip = ChipView(item, selected: item.kind == selected)
+            chip.frame.origin = CGPoint(x: x, y: 0)
+            chip.onClick = { [weak self] in self?.onSelect?(item.kind) }
+            chip.onRightClick = { [weak self] e in self?.onRightClick?(item.kind, e) }
+            content.addSubview(chip)
+            if item.kind == selected { selectedFrame = chip.frame }
+            x += chip.frame.width + 6
+        }
+        content.frame = CGRect(x: 0, y: 0, width: max(x - 6, bounds.width), height: bounds.height)
+        if let f = selectedFrame { content.scrollToVisible(f.insetBy(dx: -24, dy: 0)) }
+    }
+}
+
+/// The dark panel. It draws its own rounded shape, so it can grow out of the handle.
+final class ShellView: NSView {
+    let chips: ChipBar
+    /// Everything inside, kept at full size and faded in once the panel has opened.
+    let container: FlippedView
+    var page: NSView? {
+        didSet {
+            guard page !== oldValue else { return }
+            oldValue?.removeFromSuperview()
+            if let p = page {
+                p.frame = CGRect(x: 0, y: DockGeometry.pageTop, width: container.bounds.width,
+                                 height: container.bounds.height - DockGeometry.pageTop)
+                container.addSubview(p)
+            }
+        }
+    }
+
+    override init(frame frameRect: NSRect) {
+        let size = DockGeometry.panelSize
+        container = FlippedView(frame: CGRect(origin: .zero, size: size))
+        chips = ChipBar(frame: CGRect(x: 14, y: 14, width: size.width - 28, height: 30))
+        super.init(frame: frameRect)
+        container.wantsLayer = true
+        container.addSubview(chips)
+        addSubview(container)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var isFlipped: Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let radius = min(22, bounds.width / 2, bounds.height / 2)
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius)
+        NSGradient(starting: NSColor(hex: 0x1A1A1D), ending: NSColor(hex: 0x0D0D0F))?.draw(in: shape, angle: 90)
+        NSColor(white: 1, alpha: 0.10).setStroke()
+        shape.lineWidth = 1
+        shape.stroke()
+        if bounds.height > 80 {
+            NSColor(white: 1, alpha: 0.06).setFill()
+            NSRect(x: 18, y: DockGeometry.pageTop - 1, width: bounds.width - 36, height: 1).fill()
+        }
+    }
+}
+
+// MARK: - Pages inside the panel
+
+class PaperView: NSView {
+    var edge: Edge = .right
+    var accent: NSColor = Theme.note(0)
+    /// A task's time has come (the chip shows it).
+    var glowing = false
+
+    override var isFlipped: Bool { true }
+
+    /// The area inside the margins.
+    var inner: CGRect { bounds.insetBy(dx: 18, dy: 0) }
 }
 
 final class DotButton: NSButton {

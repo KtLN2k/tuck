@@ -27,7 +27,7 @@ final class UITest: NSObject, NSApplicationDelegate {
     private func steps(_ remaining: [() -> Void]) {
         var rest = remaining
         guard let next = rest.popLast() else { return finish() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
             next()
             self.steps(rest)
         }
@@ -78,6 +78,7 @@ final class UITest: NSObject, NSApplicationDelegate {
         },
         {
             self.controller.newNote(kind: .todo)
+            self.check(self.controller.shell.page === self.controller.noteView, "a new note switches the panel to it")
             self.controller.noteView.focusBody()
             self.type("Passports")
             self.tv.insertNewline(nil)
@@ -93,11 +94,11 @@ final class UITest: NSObject, NSApplicationDelegate {
             self.check(!self.controller.panel.isVisible, "the panel is gone after tucking away")
             self.controller.setEdge(.left)
             let area = self.controller.screen?.visibleFrame ?? .zero
-            self.check(abs(self.controller.strip.frame.minX - area.minX) < 1, "tabs move to the left edge")
+            self.check(abs(self.controller.handle.frame.minX - area.minX) < 1, "the handle moves to the left edge")
             self.controller.show(.tasks, focus: true)
         },
         {
-            self.check(self.controller.panel.contentView === self.controller.tasksView, "All tasks opens")
+            self.check(self.controller.shell.page === self.controller.tasksView, "All tasks opens")
             self.check(self.controller.panel.frame.minX >= self.area().minX, "All tasks is on screen")
             self.controller.close()
             self.store.saveNow()
