@@ -15,8 +15,9 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
          font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
-  .edge { position: fixed; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; }
-  .edge span { width: 6px; height: 44px; border-radius: 3px 0 0 3px; }
+  .edge { position: fixed; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center;
+          justify-content: center; gap: 6px; width: 17px; height: 78px; background: #0D0D0F; border-radius: 17px 0 0 17px; }
+  .edge span { width: 5px; height: 5px; border-radius: 50%; }
   main { max-width: 980px; margin: 0 auto; padding: 72px 28px 96px; }
   header { display: flex; align-items: center; gap: 18px; }
   header img { width: 72px; height: 72px; }
@@ -46,25 +47,25 @@
 </div>
 <main>
   <header><img src="shots/icon.png" alt=""><h1>Tuck</h1></header>
-  <p class="lede">Notes, to-do lists and tasks that live in the edge of your Mac screen. Rest the pointer on a tab and the note slides out. Move away and it tucks back in.</p>
+  <p class="lede">Notes, to-do lists and tasks in a small black handle on the edge of your Mac screen. Rest the pointer on it and it grows into a calm dark panel. Move away and it tucks back in.</p>
 
   <pre id="cmd">curl -fsSL https://raw.githubusercontent.com/KtLN2k/tuck/main/get.sh | bash</pre>
   <button class="copy" onclick="navigator.clipboard.writeText(document.getElementById('cmd').textContent);this.textContent='Copied'">Copy</button>
   <p style="font-size:14px;color:var(--muted);margin-top:10px">Paste it into Terminal. Free, open source, macOS 13 or later, Apple silicon and Intel.</p>
 
-  <img class="shot" src="shots/tuck-light.png" alt="Tuck: tab names along the right edge and the Today note open beside them">
+  <img class="shot" src="shots/tuck-note.png" alt="Tuck: the black handle on the right edge and the panel open on the Today note">
 
   <h2>What it does</h2>
   <div class="grid">
-    <div class="card" style="--c:var(--clay)"><b>Notes on the edge</b><p>Right, left, top or bottom. Thin colored lines until you need them.</p></div>
+    <div class="card" style="--c:var(--clay)"><b>One handle</b><p>Right, left, top or bottom. A dot for each note, and nothing else until you need it.</p></div>
     <div class="card" style="--c:var(--mustard)"><b>To-do lists</b><p>Type <code>[]</code> and a space for a task, or make a whole note a to-do list.</p></div>
-    <div class="card" style="--c:var(--sage)"><b>Tasks with a time</b><p>End a task with <code>@15:00</code>. Its tab glows when the time comes, until you tick it.</p></div>
-    <div class="card" style="--c:var(--sky)"><b>All tasks</b><p>One tab gathers the open tasks from every note, the ones with a time first.</p></div>
+    <div class="card" style="--c:var(--sage)"><b>Tasks with a time</b><p>End a task with <code>@15:00</code>. Its dot pulses red when the time comes, until you tick it.</p></div>
+    <div class="card" style="--c:var(--sky)"><b>All tasks</b><p>One chip gathers the open tasks from every note, the ones with a time first.</p></div>
     <div class="card" style="--c:var(--lilac)"><b>Private</b><p>One file on your Mac. No account, no servers, hidden from screen sharing.</p></div>
     <div class="card" style="--c:var(--muted)"><b>Shortcuts</b><p><kbd>⌃⌥N</kbd> new note, <kbd>⌃⌥T</kbd> last note, <kbd>⌃⌥L</kbd> all tasks, <kbd>⌃⌥H</kbd> hide.</p></div>
   </div>
 
-  <img class="shot" src="shots/tuck-dark.png" alt="Tuck in dark mode with the Groceries list open">
+  <img class="shot" src="shots/tuck-tasks.png" alt="All tasks, the ones with a time first">
 
   <footer><a href="https://github.com/KtLN2k/tuck">Source on GitHub</a> · MIT License</footer>
 </main>

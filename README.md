@@ -5,23 +5,24 @@ Sticky notes, to-do lists and tasks that tuck into the edge of your Mac screen.
 [עברית](README.he.md)
 
 <p>
-  <img src="previews/tuck-light.jpg" width="720" alt="Tuck on a Mac: tab names along the right edge and the Today note open beside them">
+  <img src="previews/tuck-note.jpg" width="720" alt="Tuck on a Mac: a black handle on the right edge and the dark panel open on the Today note">
 </p>
 <p>
-  <img src="previews/tuck-tasks.jpg" width="356" alt="All tasks: open tasks from every note, the ones with a time first">
-  <img src="previews/tuck-dark.jpg" width="356" alt="Tuck in dark mode with the Groceries list open">
+  <img src="previews/tuck-handle.jpg" width="240" alt="The handle: a small black capsule with a colored dot for each note">
+  <img src="previews/tuck-tasks.jpg" width="472" alt="All tasks, the ones with a time first">
 </p>
 
-Each note is a thin colored line on the edge of the screen. Move the pointer to the edge and the lines turn into tabs with names. Rest on a tab and its note slides out over whatever you're doing; move away and it tucks back in.
+A small black handle peeks out of the edge of the screen, with a colored dot for each note. Rest the pointer on it and it grows into a dark panel over whatever you're doing; move away and it tucks back in.
 
 ## What it does
 
-- **Notes on the edge:** right, left, top or bottom, beside the Dock and under the menu bar. Each note has its own color.
+- **One handle on the edge:** right, left, top or bottom, beside the Dock and under the menu bar. Each note has its own color, and its own dot on the handle.
+- **Notes in one panel:** switch between them from the row at the top of the panel.
 - **To-do lists:** type `[]` and a space to start a task, or make a note a to-do list so every line is a task. Click a box to tick it.
-- **Tasks with a time:** end a task with `@15:00`, `@31/12 9:30` or `@2027-01-04 8:15`. When the time comes, its tab glows until you tick it. No pop-ups.
-- **All tasks:** the first tab lists the open tasks from every note, the ones with a time first. Tick them there too.
+- **Tasks with a time:** end a task with `@15:00`, `@31/12 9:30` or `@2027-01-04 8:15`. When the time comes, its dot on the handle pulses red until you tick it. No pop-ups.
+- **All tasks:** the first chip lists the open tasks from every note, the ones with a time first. Tick them there too.
 - **Saves as you type:** one file, `~/Library/Application Support/Tuck/notes.json`, readable only by you. No account, no servers, no internet.
-- **Hidden from screen sharing** (on by default), and one shortcut hides all the tabs.
+- **Hidden from screen sharing** (on by default), and one shortcut hides the handle.
 - **Keep open:** pin a note so it stays out while you work.
 - **Archive:** notes you move to the archive can come back from the menu bar.
 - Hebrew and other right-to-left text works in titles and notes.
@@ -33,7 +34,7 @@ Each note is a thin colored line on the edge of the screen. Move the pointer to 
 | Control-Option-N | New note |
 | Control-Option-T | Open the last note, or tuck it away |
 | Control-Option-L | All tasks |
-| Control-Option-H | Hide or show the tabs |
+| Control-Option-H | Hide or show the handle |
 | Esc | Tuck the open note away |
 
 ## Install
@@ -70,9 +71,9 @@ bash install.sh                              # installs the app you just built
 | --- | --- |
 | `Sources/Model.swift` | Notes, settings, saving |
 | `Sources/Text.swift` | Tasks and times inside a note's text |
-| `Sources/Layout.swift` | Where tabs and notes go on each edge |
-| `Sources/Views.swift` | Tabs, notes and the task list |
-| `Sources/Controller.swift` | Hover, open, tuck away |
+| `Sources/Layout.swift` | Where the handle and the panel go on each edge |
+| `Sources/Views.swift` | The handle, the panel, notes and the task list |
+| `Sources/Controller.swift` | Hover, grow out of the handle, tuck away |
 | `Sources/App.swift` | Menu bar item, shortcuts, open at login |
 | `Sources/Render.swift` | Screenshots, app icon, self-test |
 | `Sources/UITest.swift` | Runs the app and types into a note, the way a person would |

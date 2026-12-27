@@ -5,6 +5,8 @@
 //   tuck selftest
 
 import AppKit
+import ImageIO
+import UniformTypeIdentifiers
 
 // MARK: - Screenshots
 
@@ -12,6 +14,7 @@ import AppKit
 final class DeskView: NSView {
     var dark = false
     var panelRect: CGRect?
+    var panelRadius: CGFloat = 22
 
     override func draw(_ dirtyRect: NSRect) {
         let wall = dark ? [NSColor(hex: 0x1D2333), NSColor(hex: 0x2E2438)] : [NSColor(hex: 0xD6E2EC), NSColor(hex: 0xF4E3D3)]
@@ -65,7 +68,7 @@ final class DeskView: NSView {
             s.shadowColor = NSColor.black.withAlphaComponent(dark ? 0.55 : 0.22)
             s.set()
             NSColor(hex: 0x111113).setFill()
-            NSBezierPath(roundedRect: r, xRadius: 22, yRadius: 22).fill()
+            NSBezierPath(roundedRect: r, xRadius: panelRadius, yRadius: panelRadius).fill()
             NSGraphicsContext.restoreGraphicsState()
         }
     }
@@ -170,7 +173,109 @@ func runRender(_ args: [String]) -> Int32 {
     }
     let icon = drawBitmap(pixels: 1024, points: 512) { drawAppIcon(512) }
     if !writePNG(icon, to: dir.appendingPathComponent("icon.png")) { failed = true }
+    if writeOpeningGIF(notes: notes, to: dir.appendingPathComponent("tuck-opening.gif")) { print("wrote tuck-opening.gif") }
+    else { print("could not draw the opening"); failed = true }
     return failed ? 1 : 0
+}
+
+// MARK: - The opening, as a GIF
+
+/// One frame: the handle at `handleFrame`, and the panel at `shellFrame` with its
+/// contents faded in by `content` (0...1).
+func drawFrame(notes: [Note], open index: Int, edge: Edge, handleFrame: CGRect, shellFrame: CGRect?,
+               content: CGFloat, crop: CGRect) -> CGImage? {
+    let size = CGSize(width: 1440, height: 900)
+    let area = CGRect(x: 0, y: 0, width: size.width, height: size.height - 25)
+    let now = Date()
+    let g = DockGeometry(edge: edge, area: area)
+    func picture(withContent: Bool) -> CGImage? {
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        let dark = NSAppearance(named: .darkAqua)!
+        window.appearance = dark
+        let desk = DeskView(frame: CGRect(origin: .zero, size: size))
+        window.contentView = desk
+        let handle = HandleView(frame: handleFrame)
+        handle.edge = edge
+        handle.dots = notes.map { ($0.color, Checklist.isDue($0.body, now: now)) }
+        desk.addSubview(handle)
+        if let f = shellFrame {
+            desk.panelRect = f
+            desk.panelRadius = min(22, f.width / 2, f.height / 2)
+            let shell = ShellView(frame: f)
+            desk.addSubview(shell)
+            shell.container.isHidden = !withContent
+            let v = NoteView(frame: CGRect(x: 0, y: 0, width: DockGeometry.panelSize.width,
+                                           height: DockGeometry.panelSize.height - DockGeometry.pageTop))
+            shell.page = v
+            v.load(notes[index], edge: edge)
+            var items = [TabItem(kind: .tasks, title: "All tasks", color: Theme.tasksColor, badge: "11")]
+            items += notes.map { TabItem(kind: .note($0.id), title: $0.displayTitle, color: $0.color, glowing: Checklist.isDue($0.body, now: now)) }
+            items.append(TabItem(kind: .add, title: "", color: 0))
+            shell.chips.load(items, selected: .note(notes[index].id))
+        }
+        var image: CGImage?
+        dark.performAsCurrentDrawingAppearance {
+            desk.layoutSubtreeIfNeeded()
+            guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
+                                             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+            rep.size = size
+            desk.cacheDisplay(in: desk.bounds, to: rep)
+            image = rep.cgImage?.cropping(to: CGRect(x: crop.minX, y: size.height - crop.maxY, width: crop.width, height: crop.height))
+        }
+        return image
+    }
+    _ = g
+    guard let base = picture(withContent: false) else { return nil }
+    guard content > 0, shellFrame != nil, let full = picture(withContent: true) else { return base }
+    let w = base.width, h = base.height
+    guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return base }
+    let r = CGRect(x: 0, y: 0, width: w, height: h)
+    ctx.draw(base, in: r)
+    ctx.setAlpha(min(1, content))
+    ctx.draw(full, in: r)
+    return ctx.makeImage()
+}
+
+/// The same curve the app animates with (a CSS-style cubic bezier).
+func ease(_ x: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) -> CGFloat {
+    func bez(_ t: CGFloat, _ a: CGFloat, _ b: CGFloat) -> CGFloat { 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t }
+    var lo: CGFloat = 0, hi: CGFloat = 1
+    for _ in 0..<30 { let mid = (lo + hi) / 2; if bez(mid, x1, x2) < x { lo = mid } else { hi = mid } }
+    return bez((lo + hi) / 2, y1, y2)
+}
+
+func mix(_ a: CGRect, _ b: CGRect, _ t: CGFloat) -> CGRect {
+    CGRect(x: a.minX + (b.minX - a.minX) * t, y: a.minY + (b.minY - a.minY) * t,
+           width: a.width + (b.width - a.width) * t, height: a.height + (b.height - a.height) * t).integral
+}
+
+func writeOpeningGIF(notes: [Note], to url: URL) -> Bool {
+    let area = CGRect(x: 0, y: 0, width: 1440, height: 875)
+    let g = DockGeometry(edge: .right, area: area)
+    let rest = g.handleFrame(peek: false), peek = g.handleFrame(peek: true), panel = g.panelFrame()
+    let crop = CGRect(x: 1440 - 460, y: panel.minY - 50, width: 460, height: panel.height + 100)
+    var frames: [(CGRect, CGRect?, CGFloat, Double)] = []   // handle, panel, content, seconds
+    frames.append((rest, nil, 0, 0.9))
+    for i in 1...5 { frames.append((mix(rest, peek, ease(CGFloat(i) / 5, 0.2, 0.9, 0.3, 1)), nil, 0, 1.0 / 30)) }
+    frames.append((peek, nil, 0, 0.25))
+    for i in 0...10 {   // 0.34 s grow, contents fading in from 0.12 s for 0.22 s
+        let t = CGFloat(i) / 10, time = 0.34 * t
+        frames.append((peek, mix(peek, panel, ease(t, 0.16, 1, 0.3, 1)), max(0, min(1, (time - 0.12) / 0.22)), 0.034))
+    }
+    frames.append((peek, panel, 1, 2.2))
+    for i in 0...3 { frames.append((peek, panel, 1 - CGFloat(i) / 3, 0.033)) }
+    for i in 1...8 { frames.append((peek, mix(panel, rest, ease(CGFloat(i) / 8, 0.4, 0, 0.2, 1)), 0, 0.033)) }
+    for i in 1...4 { frames.append((mix(peek, rest, CGFloat(i) / 4), nil, 0, 0.033)) }
+
+    guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, frames.count, nil) else { return false }
+    CGImageDestinationSetProperties(dest, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+    for (h, p, c, d) in frames {
+        guard let img = drawFrame(notes: notes, open: 0, edge: .right, handleFrame: h, shellFrame: p, content: c, crop: crop) else { return false }
+        CGImageDestinationAddImage(dest, img, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: d]] as CFDictionary)
+    }
+    return CGImageDestinationFinalize(dest)
 }
 
 // MARK: - App icon

@@ -39,6 +39,10 @@ jobs:
             sips -Z 1440 -s format jpeg -s formatOptions 72 "$f" --out "small/$n.jpg" >/dev/null
             echo "=====BEGIN $n"; base64 -i "small/$n.jpg" | fold -w 4000; echo "=====END $n"
           done
+          for f in shots/*.gif; do
+            n=$(basename "$f" .gif)
+            echo "=====BEGIN $n.gif"; base64 -i "$f" | fold -w 4000; echo "=====END $n.gif"
+          done
           cat shots/live.log 2>/dev/null || true
       - name: Package
         run: |
