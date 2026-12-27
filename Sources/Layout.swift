@@ -13,7 +13,7 @@ struct StripGeometry: Equatable {
     var count: Int
     var area: CGRect   // the screen's visible frame: no menu bar, no Dock
 
-    static let gap: CGFloat = 6
+    static let roomyGap: CGFloat = 6
     static let thickness: CGFloat = 6        // tabs at rest: a thin colored line
     static let margin: CGFloat = 24
 
@@ -21,15 +21,20 @@ struct StripGeometry: Equatable {
     var expandedThickness: CGFloat { edge.isVertical ? 184 : 34 }
     var preferredLength: CGFloat { edge.isVertical ? 44 : 128 }
 
-    var tabLength: CGFloat {
-        guard count > 0 else { return preferredLength }
-        let available = (edge.isVertical ? area.height : area.width) - 2 * Self.margin
-        let need = CGFloat(count) * preferredLength + CGFloat(count - 1) * Self.gap
-        if need <= available { return preferredLength }
-        return max(12, (available - CGFloat(count - 1) * Self.gap) / CGFloat(count))
+    private var available: CGFloat { (edge.isVertical ? area.height : area.width) - 2 * Self.margin }
+    private var fitsRoomy: Bool {
+        CGFloat(count) * preferredLength + CGFloat(max(count - 1, 0)) * Self.roomyGap <= available
     }
 
-    var length: CGFloat { CGFloat(count) * tabLength + CGFloat(max(count - 1, 0)) * Self.gap }
+    /// The space between tabs; it gets tighter when there are many notes.
+    var gap: CGFloat { fitsRoomy ? Self.roomyGap : 2 }
+
+    var tabLength: CGFloat {
+        guard count > 0, !fitsRoomy else { return preferredLength }
+        return max(4, (available - CGFloat(count - 1) * gap) / CGFloat(count))
+    }
+
+    var length: CGFloat { CGFloat(count) * tabLength + CGFloat(max(count - 1, 0)) * gap }
 
     func stripFrame(expanded: Bool) -> CGRect {
         let t = expanded ? expandedThickness : Self.thickness
@@ -44,7 +49,7 @@ struct StripGeometry: Equatable {
     /// Tab `i` inside the strip, top-left based.
     func tabRect(_ i: Int, expanded: Bool) -> CGRect {
         let t = expanded ? expandedThickness : Self.thickness
-        let along = CGFloat(i) * (tabLength + Self.gap)
+        let along = CGFloat(i) * (tabLength + gap)
         return edge.isVertical ? CGRect(x: 0, y: along, width: t, height: tabLength)
                                : CGRect(x: along, y: 0, width: tabLength, height: t)
     }
@@ -53,14 +58,14 @@ struct StripGeometry: Equatable {
     func tabIndex(atLocal p: CGPoint) -> Int? {
         let along = edge.isVertical ? p.y : p.x
         guard count > 0, along >= 0 else { return nil }
-        let i = Int(along / (tabLength + Self.gap))
+        let i = Int(along / (tabLength + gap))
         return i < count ? i : nil
     }
 
     /// The middle of tab `i`, in screen coordinates.
     func tabCenter(_ i: Int) -> CGPoint {
         let f = stripFrame(expanded: false)
-        let along = CGFloat(i) * (tabLength + Self.gap) + tabLength / 2
+        let along = CGFloat(i) * (tabLength + gap) + tabLength / 2
         return edge.isVertical ? CGPoint(x: f.midX, y: f.maxY - along) : CGPoint(x: f.minX + along, y: f.midY)
     }
 
